@@ -22,7 +22,13 @@ Cursor also discovers the compatible `~/.claude/skills/uat-infra` location. Code
 
 ## Runner contract
 
-Create a `uat.infra.json` in the project that owns the UAT flow:
+When a project has no contract yet, ask an agent to use the skill. It can produce a read-only proposal from the project's Compose and Node-version signals:
+
+```sh
+python3 skills/uat-infra/scripts/uat_infra.py plan --project-root .
+```
+
+The command never writes files. Review and explicitly approve the resulting `uat.infra.json` before the agent creates it. A typical proposal is:
 
 ```json
 {

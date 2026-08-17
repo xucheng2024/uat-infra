@@ -21,6 +21,8 @@ ALLOWED_PROFILE = {"executor", "os", "architecture", "node_major", "commands", "
 ALLOWED_EXECUTORS = {"github_hosted", "prepared_host"}
 ALLOWED_RETENTION = {"artifacts_only", "live_host"}
 COMMAND_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+COMPOSE_FILENAMES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
+DEFAULT_NODE_MAJOR = 22
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,60 @@ def load_config(path: Path) -> dict[str, Any]:
             raise ValueError("profile IDs must be lowercase hyphenated identifiers")
         validate_profile(profile)
     return document
+
+
+def project_node_major(project_root: Path) -> tuple[int, str]:
+    package_json = project_root / "package.json"
+    try:
+        package = json.loads(package_json.read_text(encoding="utf-8"))
+        engine = package.get("engines", {}).get("node") if isinstance(package, dict) else None
+        if isinstance(engine, str) and (match := re.search(r"\d{2}", engine)):
+            return int(match.group()), "package_json"
+    except (OSError, json.JSONDecodeError):
+        pass
+    try:
+        nvm_version = (project_root / ".nvmrc").read_text(encoding="utf-8").strip()
+        if match := re.search(r"\d{2}", nvm_version):
+            return int(match.group()), "nvmrc"
+    except OSError:
+        pass
+    return DEFAULT_NODE_MAJOR, "default"
+
+
+def build_plan(project_root: Path, profile_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", profile_id):
+        raise ValueError("profile IDs must be lowercase hyphenated identifiers")
+    node_version, node_source = project_node_major(project_root)
+    compose_detected = any((project_root / filename).is_file() for filename in COMPOSE_FILENAMES)
+    profile = {
+        "executor": "github_hosted",
+        "os": "ubuntu-24.04",
+        "architecture": "x64",
+        "node_major": node_version,
+        "commands": ["git", "node", "docker"],
+        "docker_compose": True,
+        "co_located": True,
+        "failure_retention": "artifacts_only",
+        "dedicated": False,
+        "labels": [profile_id],
+    }
+    return {
+        "schema": "uat-infra-plan-v1",
+        "status": "proposed",
+        "detection": {"compose_file": compose_detected, "node_major_source": node_source},
+        "config": {"version": 1, "profiles": {profile_id: profile}},
+    }
+
+
+def run_plan(project_root: Path, profile_id: str) -> int:
+    if not project_root.is_dir():
+        return fail("project root must be an existing directory", 2)
+    try:
+        proposal = build_plan(project_root, profile_id)
+    except ValueError as error:
+        return fail(str(error), 2)
+    print(json.dumps(proposal, sort_keys=True))
+    return 0
 
 
 def validate_profile(profile: Any) -> None:
@@ -138,10 +194,15 @@ def run_doctor(profile_id: str, profile: dict[str, Any]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate and diagnose a UAT runner contract")
-    parser.add_argument("command", choices=("validate", "doctor"))
-    parser.add_argument("--config", required=True, type=Path)
+    parser.add_argument("command", choices=("plan", "validate", "doctor"))
+    parser.add_argument("--config", type=Path)
     parser.add_argument("--profile")
+    parser.add_argument("--project-root", type=Path, default=Path("."))
     args = parser.parse_args(argv)
+    if args.command == "plan":
+        return run_plan(args.project_root, args.profile or "browser-uat")
+    if args.config is None:
+        parser.error("--config is required for validate and doctor")
     try:
         config = load_config(args.config)
     except (OSError, ValueError, json.JSONDecodeError) as error:

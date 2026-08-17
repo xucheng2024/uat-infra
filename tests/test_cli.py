@@ -48,6 +48,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 3)
         self.assertEqual(json.loads(result.stdout)["status"], "not_ready")
 
+    def test_plan_detects_compose_and_package_node_version_without_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            (project / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
+            (project / "package.json").write_text(json.dumps({"engines": {"node": ">=20 <23"}}), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(SCRIPT), "plan", "--project-root", str(project), "--profile", "demo-uat"], capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0)
+            proposal = json.loads(result.stdout)
+            self.assertEqual(proposal["status"], "proposed")
+            self.assertTrue(proposal["detection"]["compose_file"])
+            self.assertEqual(proposal["detection"]["node_major_source"], "package_json")
+            self.assertEqual(proposal["config"]["profiles"]["demo-uat"]["node_major"], 20)
+            self.assertFalse((project / "uat.infra.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
