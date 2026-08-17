@@ -6,10 +6,11 @@ import unittest
 from pathlib import Path
 
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
-from uat_infra import validate_profile
+SKILL_DIR = Path(__file__).parents[1] / "skills" / "uat-infra"
+sys.path.insert(0, str(SKILL_DIR / "scripts"))
+SCRIPT = SKILL_DIR / "scripts" / "uat_infra.py"
 
-SCRIPT = Path(__file__).parents[1] / "scripts" / "uat_infra.py"
+from uat_infra import validate_profile
 
 
 def profile(**overrides):

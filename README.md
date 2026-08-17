@@ -15,7 +15,7 @@ Clone this repository, then expose it to your agent tool as a skill directory. F
 
 ```sh
 mkdir -p ~/.claude/skills
-ln -s /path/to/uat-infra ~/.claude/skills/uat-infra
+ln -s /path/to/uat-infra/skills/uat-infra ~/.claude/skills/uat-infra
 ```
 
 Cursor also discovers the compatible `~/.claude/skills/uat-infra` location. Codex users can link it into their configured skills directory. Restart or open a new agent session after installation.
@@ -47,16 +47,16 @@ Create a `uat.infra.json` in the project that owns the UAT flow:
 Validate the contract before adding CI wiring:
 
 ```sh
-python3 scripts/uat_infra.py validate --config uat.infra.json
+python3 skills/uat-infra/scripts/uat_infra.py validate --config uat.infra.json
 ```
 
 On a prepared, dedicated host, run the read-only doctor:
 
 ```sh
-python3 scripts/uat_infra.py doctor --config uat.infra.json --profile browser-uat
+python3 skills/uat-infra/scripts/uat_infra.py doctor --config uat.infra.json --profile browser-uat
 ```
 
-See [SKILL.md](SKILL.md) for the agent workflow and [references](references/) for executor and confirmation semantics.
+See [the skill workflow](skills/uat-infra/SKILL.md) for the agent workflow and [its references](skills/uat-infra/references/) for executor and confirmation semantics.
 
 ## Safety boundary
 
