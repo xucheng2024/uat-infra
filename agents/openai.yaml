@@ -1,0 +1,4 @@
+interface:
+  display_name: "UAT Infrastructure"
+  short_description: "Plan safe runner setup and release prerequisites"
+  default_prompt: "Use $uat-infra to assess a project and plan a confirmation-gated UAT runner setup."
